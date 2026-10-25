@@ -27,13 +27,13 @@ internal class TorrentClientsEnum
 
 	private static readonly string[] pinnedClientFiles =
 	{
-		"uTorrent_3.6.0_build_47254.client",
-		"BitTorrent_7.11.0_build_47255.client",
-		"qBittorrent_5.2.3.client",
+		"uTorrent_3.6.0_build_47390.client",
+		"BitTorrent_7.11.0_build_47391.client",
+		"qBittorrent_5.3.0.client",
 		"Vuze_5.7.7.0.client",
 		"Deluge_2.2.0.client",
-		"rTorrent_ruTorrent_0.16.22_5.3.14.client",
-		"Transmission_4.1.3.client",
+		"rTorrent_ruTorrent_0.16.26_5.3.19.client",
+		"Transmission_4.1.4.client",
 		"Halite_0.4.0.4.client",
 		"BitTyrant_1.1.1.client"
 	};
@@ -141,7 +141,7 @@ internal class TorrentClientsEnum
 			{
 				continue;
 			}
-			if (fallback < 0 || clients[i].ProfileId == "qBittorrent_5.2.3.client")
+			if (fallback < 0 || clients[i].ProfileId == "qBittorrent_5.3.0.client")
 			{
 				fallback = i;
 			}
@@ -217,13 +217,26 @@ internal class TorrentClientsEnum
 
 	private TorrentClient[] EnumerateExternalClients()
 	{
-		string startupPath = Application.StartupPath;
-		string path = Path.Combine(startupPath, "clients");
-		if (!Directory.Exists(path))
+		const string resourcePrefix = "RatioMaster.Clients.";
+		var assembly = typeof(TorrentClientsEnum).Assembly;
+		Dictionary<string, Func<Stream>> sources = new Dictionary<string, Func<Stream>>(StringComparer.OrdinalIgnoreCase);
+		foreach (string resourceName in assembly.GetManifestResourceNames())
 		{
-			Directory.CreateDirectory(path);
+			if (resourceName.StartsWith(resourcePrefix, StringComparison.Ordinal) && resourceName.EndsWith(".client", StringComparison.OrdinalIgnoreCase))
+			{
+				sources.Add(resourceName.Substring(resourcePrefix.Length), () => assembly.GetManifestResourceStream(resourceName));
+			}
 		}
-		string[] files = Directory.GetFiles(path, "*.client");
+		// Optional files override bundled profiles by filename or add custom profiles.
+		string path = Path.Combine(Application.StartupPath, "clients");
+		if (Directory.Exists(path))
+		{
+			foreach (string file in Directory.GetFiles(path, "*.client"))
+			{
+				sources[Path.GetFileName(file)] = () => File.OpenRead(file);
+			}
+		}
+		string[] files = new List<string>(sources.Keys).ToArray();
 		Array.Sort(files, CompareClientFiles);
 		_clientsNum = files.GetUpperBound(0);
 		externalClients = new TorrentClient[_clientsNum + 1];
@@ -234,7 +247,8 @@ internal class TorrentClientsEnum
 			XmlDocument xmlDocument = new XmlDocument();
 			try
 			{
-				xmlDocument.Load(text);
+				using Stream source = sources[text]();
+				xmlDocument.Load(source);
 			}
 			catch (Exception)
 			{

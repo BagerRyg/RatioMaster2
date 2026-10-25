@@ -20,13 +20,28 @@
   </p>
 </div>
 
-## Latest Release: Build 75
+## Latest Release: Build 76
 
-September 16, 2026. App build **75**, executable version **2.0.0.75**.
+October 25, 2026. App build **76**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.76**, product version **2.0.0.76 (Build 76)**.
+
+Changes since Build 75:
+
+* Added qBittorrent 5.3.0, uTorrent 3.6.0 (47390), BitTorrent 7.11.0 (47391), rTorrent 0.16.26 / ruTorrent 5.3.19, and Transmission 4.1.4. qBittorrent 5.3.0 is the new default; previous profiles remain under Legacy.
+* Updated version-specific User-Agents, peer-ID prefixes and build bytes. Rechecked request parameter order, key formats and HTTP headers against upstream source or official installer payloads, including qBittorrent's new default libtorrent 2.1.2 backend.
+* Rechecked Deluge 2.2.0, Halite 0.4.0.4 and BitTyrant 1.1.1; no newer stable release was verified. Vuze's existing 5.7.7.0 profile remains unverified. Full findings, sources and verification limits are in the [client audit](docs/CLIENTS.md).
+* Embedded **59 client profiles** in the standalone EXE. Offline regression coverage now includes all **62 profiles** (including the three older internal clients), new wire identities, event-specific queries and saved profile selection.
+
+Build 76 supports a self-contained Windows x64 EXE with no installed .NET runtime required. Client profiles are embedded; keep the `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. Release debug symbols remain disabled.
+
+## Build 75
+
+September 16, 2026. App build **75**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.75**, product version **2.0.0.75 (Build 75)**.
 
 Changes since Build 73:
 
+* Renamed the executable to `RatioMaster2.exe` and included the build number in its Windows file and product version metadata.
 * Added client profiles for qBittorrent 5.2.3, uTorrent 3.6.0 (47254), BitTorrent 7.11.0 (47255), rTorrent 0.16.22 / ruTorrent 5.3.14, Transmission 4.1.3, Halite 0.4.0.4, and BitTyrant 1.1.1. qBittorrent 5.2.3 is the default.
+* Bundled all 54 shipped client profiles into the EXE, so a separate `clients` folder is no longer required. Optional external `.client` files can add custom profiles or override bundled profiles with the same filename.
 * Updated affected announce templates, headers, peer-ID generation, and key formats, including fixes for existing qBittorrent and Deluge profiles. Historical profiles remain under Legacy. See the [client audit](docs/CLIENTS.md) for verification limits and clients still awaiting verified updates.
 * Saved client selections now use stable profile IDs so database reordering does not change the selected client. Added migration for older index-based settings and fallback handling for missing profiles.
 * Changed **Seeded ~1.2x** to choose one random target per session between **1.18x and 1.25x** the torrent's total size. The stop condition uses reported uploaded bytes, not actual transferred torrent data.
@@ -34,7 +49,7 @@ Changes since Build 73:
 * Added offline regression tests covering **57 client profiles**, request formatting, generated IDs and keys, and saved-selection migration. Tests send no tracker requests.
 * Disabled release debug symbols and mapped source paths to a generic location. Release optimization is enabled and the `DEBUG` compilation flag is absent. Removed old Build 73 output from Git tracking; generated builds, debug files, logs, and local torrent settings are excluded. Previously committed files remain in Git history.
 
-Build 75 supports a self-contained Windows x64 EXE that needs no installed .NET runtime. See [Build From Source](#build-from-source); keep the accompanying client, language, and default-config files beside the EXE.
+Build 75 supports a self-contained Windows x64 EXE that needs no installed .NET runtime. See [Build From Source](#build-from-source); keep the accompanying language and default-config files beside the EXE. Client profiles are embedded.
 
 ## Introduction
 
@@ -63,7 +78,7 @@ RatioMaster 2.0 introduces a new set of features, improvements, and changes:
 * Improved UI, with the addition of Dark Mode.
 * Updated framework from old .NET 8 -> .NET 10
 * Improved stability and security.
-* Client profiles include qBittorrent 5.2.3, uTorrent 3.6.0 (47254), BitTorrent 7.11.0 (47255), Deluge 2.2.0, rTorrent 0.16.22 / ruTorrent 5.3.14, Transmission 4.1.3, Halite 0.4.0.4, and BitTyrant 1.1.1. See the [client audit](docs/CLIENTS.md) for sources and verification limits.
+* Client profiles include qBittorrent 5.3.0, uTorrent 3.6.0 (47390), BitTorrent 7.11.0 (47391), Deluge 2.2.0, rTorrent 0.16.26 / ruTorrent 5.3.19, Transmission 4.1.4, Halite 0.4.0.4, and BitTyrant 1.1.1. See the [client audit](docs/CLIENTS.md) for sources and verification limits.
 * Improved tracker/announce response.
 * Torrent files containing multiple announce URLs are now supported correctly and working.
 * Fixed an issue where the client could stall for up to 15 minutes before updating the tracker.
@@ -106,7 +121,9 @@ For a self-contained build that does not require an installed .NET runtime:
 dotnet publish ".\Source\RM.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=false -o ".\Build X\Standalone"
 ```
 
-Keep the generated `clients`, `lng`, and `ratiomaster.config` beside `RM.exe`. Release builds disable debug symbols and map source paths to a generic location. Build output, debug files, logs, and local torrent settings are excluded from Git.
+Keep the generated `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. The shipped client profiles are embedded; no separate `clients` folder is needed. To add or override a profile, place a `.client` file in an optional `clients` folder beside the EXE. Filenames match case-insensitively, and an external file takes precedence over the bundled profile with the same filename.
+
+Release builds disable debug symbols and map source paths to a generic location. Build output, debug files, logs, and local torrent settings are excluded from Git.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

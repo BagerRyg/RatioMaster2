@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>RM</AssemblyName>
+    <AssemblyName>RatioMaster2</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>True</UseWindowsForms>
@@ -22,7 +22,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="..\lng\**\*.*" Link="lng\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\clients\**\*.*" Link="clients\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\clients\*.client" LogicalName="RatioMaster.Clients.%(Filename)%(Extension)" />
     <Content Include="..\ratiomaster.config" Link="ratiomaster.config" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
