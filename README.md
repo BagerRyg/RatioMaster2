@@ -24,6 +24,8 @@
 
 October 25, 2026. App build **76**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.76**, product version **2.0.0.76 (Build 76)**.
 
+Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B76/RatioMaster2-B76-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B76/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B76).
+
 Changes since Build 75:
 
 * Added qBittorrent 5.3.0, uTorrent 3.6.0 (47390), BitTorrent 7.11.0 (47391), rTorrent 0.16.26 / ruTorrent 5.3.19, and Transmission 4.1.4. qBittorrent 5.3.0 is the new default; previous profiles remain under Legacy.
@@ -99,7 +101,7 @@ RatioMaster 2.0 introduces a new set of features, improvements, and changes:
 
 ## Getting Started
 
-Build the current release from source with the .NET SDK. Generated executable builds are not tracked in the source repository.
+Download the [B76 standalone release](https://github.com/BagerRyg/RatioMaster2/releases/tag/B76), or build from source with the .NET SDK. Generated executable builds are published as release assets and are not tracked in the source repository.
 
 ### Prerequisites
 
