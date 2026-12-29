@@ -793,7 +793,7 @@ public class MainForm : Form
 		this.versionAboutLabel.Name = "versionAboutLabel";
 		this.versionAboutLabel.Size = new System.Drawing.Size(520, 25);
 		this.versionAboutLabel.TabIndex = 1;
-		this.versionAboutLabel.Text = "Build 76 using .NET 10.0";
+		this.versionAboutLabel.Text = "Build 77 using .NET 10.0";
 		this.versionAboutLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.label2.AutoSize = false;
 		this.label2.BackColor = System.Drawing.Color.Transparent;
@@ -1716,7 +1716,7 @@ public class MainForm : Form
 	{
 		applicationSettings = new ApplicationSettings(this);
 		TorrentClientsObj = new TorrentClientsEnum(this);
-		versionAboutLabel.Text = "Build 76 using .NET 10.0";
+		versionAboutLabel.Text = "Build 77 using .NET 10.0";
 		InitLocalization();
 		deployDefaultValues();
 		TorrentClientsBox_SelectedIndexChanged(null, null);
@@ -2444,7 +2444,7 @@ public class MainForm : Form
 		comboProxyType.SelectedIndex = 0;
 		stopProcessActionBox.SelectedIndex = 0;
 		applicationSettings.LoadAppSettings();
-		SelectTorrentClientByName("qBittorrent 5.3.0");
+		SelectTorrentClientByName("qBittorrent 5.3.2");
 	}
 
 	private ProxyInfo GetCurrentProxy()

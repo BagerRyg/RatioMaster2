@@ -27,13 +27,13 @@ internal class TorrentClientsEnum
 
 	private static readonly string[] pinnedClientFiles =
 	{
-		"uTorrent_3.6.0_build_47390.client",
-		"BitTorrent_7.11.0_build_47391.client",
-		"qBittorrent_5.3.0.client",
+		"uTorrent_3.6.0_build_47414.client",
+		"BitTorrent_7.11.0_build_47415.client",
+		"qBittorrent_5.3.2.client",
 		"Vuze_5.7.7.0.client",
 		"Deluge_2.2.0.client",
-		"rTorrent_ruTorrent_0.16.26_5.3.19.client",
-		"Transmission_4.1.4.client",
+		"rTorrent_ruTorrent_0.16.29_5.3.30.client",
+		"Transmission_4.1.5.client",
 		"Halite_0.4.0.4.client",
 		"BitTyrant_1.1.1.client"
 	};
@@ -141,7 +141,7 @@ internal class TorrentClientsEnum
 			{
 				continue;
 			}
-			if (fallback < 0 || clients[i].ProfileId == "qBittorrent_5.3.0.client")
+			if (fallback < 0 || clients[i].ProfileId == "qBittorrent_5.3.2.client")
 			{
 				fallback = i;
 			}

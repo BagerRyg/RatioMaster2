@@ -20,20 +20,20 @@
   </p>
 </div>
 
-## Latest Release: Build 76
+## Latest Release: Build 77
 
-October 25, 2026. App build **76**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.76**, product version **2.0.0.76 (Build 76)**.
+December 29, 2026. App build **77**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.77**, product version **2.0.0.77 (Build 77)**.
 
-Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B76/RatioMaster2-B76-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B76/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B76).
+Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2-B77-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B77).
 
 Changes since Build 75:
 
-* Added qBittorrent 5.3.0, uTorrent 3.6.0 (47390), BitTorrent 7.11.0 (47391), rTorrent 0.16.26 / ruTorrent 5.3.19, and Transmission 4.1.4. qBittorrent 5.3.0 is the new default; previous profiles remain under Legacy.
-* Updated version-specific User-Agents, peer-ID prefixes and build bytes. Rechecked request parameter order, key formats and HTTP headers against upstream source or official installer payloads, including qBittorrent's new default libtorrent 2.1.2 backend.
+* Added qBittorrent 5.3.2, uTorrent 3.6.0 (47414), BitTorrent 7.11.0 (47415), rTorrent 0.16.29 / ruTorrent 5.3.30, and Transmission 4.1.5. qBittorrent 5.3.2 is the default; previous profiles remain under Legacy.
+* Updated version-specific User-Agents, peer-ID prefixes and build bytes. Rechecked request parameter order, key formats and HTTP headers against upstream source or official installer payloads, including qBittorrent's new default libtorrent 2.1.3 backend.
 * Rechecked Deluge 2.2.0, Halite 0.4.0.4 and BitTyrant 1.1.1; no newer stable release was verified. Vuze's existing 5.7.7.0 profile remains unverified. Full findings, sources and verification limits are in the [client audit](docs/CLIENTS.md).
-* Embedded **59 client profiles** in the standalone EXE. Offline regression coverage now includes all **62 profiles** (including the three older internal clients), new wire identities, event-specific queries and saved profile selection.
+* Embedded **64 client profiles** in the standalone EXE. Offline regression coverage now includes all **67 profiles** (including the three older internal clients), new wire identities, event-specific queries and saved profile selection.
 
-Build 76 supports a self-contained Windows x64 EXE with no installed .NET runtime required. Client profiles are embedded; keep the `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. Release debug symbols remain disabled.
+Build 77 supports a self-contained Windows x64 EXE with no installed .NET runtime required. Client profiles are embedded; keep the `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. Release debug symbols remain disabled.
 
 ## Build 75
 
@@ -80,7 +80,7 @@ RatioMaster 2.0 introduces a new set of features, improvements, and changes:
 * Improved UI, with the addition of Dark Mode.
 * Updated framework from old .NET 8 -> .NET 10
 * Improved stability and security.
-* Client profiles include qBittorrent 5.3.0, uTorrent 3.6.0 (47390), BitTorrent 7.11.0 (47391), Deluge 2.2.0, rTorrent 0.16.26 / ruTorrent 5.3.19, Transmission 4.1.4, Halite 0.4.0.4, and BitTyrant 1.1.1. See the [client audit](docs/CLIENTS.md) for sources and verification limits.
+* Client profiles include qBittorrent 5.3.2, uTorrent 3.6.0 (47414), BitTorrent 7.11.0 (47415), Deluge 2.2.0, rTorrent 0.16.29 / ruTorrent 5.3.30, Transmission 4.1.5, Halite 0.4.0.4, and BitTyrant 1.1.1. See the [client audit](docs/CLIENTS.md) for sources and verification limits.
 * Improved tracker/announce response.
 * Torrent files containing multiple announce URLs are now supported correctly and working.
 * Fixed an issue where the client could stall for up to 15 minutes before updating the tracker.
@@ -101,7 +101,7 @@ RatioMaster 2.0 introduces a new set of features, improvements, and changes:
 
 ## Getting Started
 
-Download the [B76 standalone release](https://github.com/BagerRyg/RatioMaster2/releases/tag/B76), or build from source with the .NET SDK. Generated executable builds are published as release assets and are not tracked in the source repository.
+Download the [B77 standalone release](https://github.com/BagerRyg/RatioMaster2/releases/tag/B77), or build from source with the .NET SDK. Generated executable builds are published as release assets and are not tracked in the source repository.
 
 ### Prerequisites
 

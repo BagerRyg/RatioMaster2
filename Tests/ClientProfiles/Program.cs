@@ -35,14 +35,14 @@ internal static class Program
     private static void RunChecks()
     {
         Check(CatalogType.Assembly.GetName().Name == "RatioMaster2", "Executable assembly name");
-        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == "2.0.0.76", "Executable file version includes build");
-        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion == "2.0.0.76 (Build 76)", "Executable product version includes build");
+        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == "2.0.0.77", "Executable file version includes build");
+        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion == "2.0.0.77 (Build 77)", "Executable product version includes build");
         Check(CatalogType.Assembly.GetManifestResourceNames().Contains("RatioMaster.MainForm.resources"), "Main form resources survive executable rename");
         Check(CatalogType.Assembly.GetManifestResourceNames().Contains("RatioMaster.MemoryReader.resources"), "Memory reader resources survive executable rename");
         TorrentClient[] clients = ReadClients();
         string[] resources = CatalogType.Assembly.GetManifestResourceNames()
             .Where(name => name.StartsWith("RatioMaster.Clients.", StringComparison.Ordinal)).ToArray();
-        Check(resources.Length == 59, "All shipped profiles are embedded");
+        Check(resources.Length == 64, "All shipped profiles are embedded");
         Check(clients.Length == resources.Length + 4, "Embedded profiles plus internal clients and divider");
         Check(!Directory.Exists(Path.Combine(AppContext.BaseDirectory, "clients")), "Loading bundled profiles does not create a directory");
         Check(clients.Count(c => c.IsDivider) == 1, "One legacy divider");
@@ -76,22 +76,22 @@ internal static class Program
                 var pairs = url.Substring(url.IndexOf('?') + 1).Split('&').Select(p => p.Split('=', 2)).ToArray();
                 Check(DecodeBytes(pairs.Single(p => p[0] == "info_hash")[1]).SequenceEqual(Convert.FromHexString(torrent.hash)), client.ProfileId + " hash bytes");
                 Check(DecodeBytes(pairs.Single(p => p[0] == "peer_id")[1]).Length == 20, client.ProfileId + " announce peer ID");
-                if (client.ProfileId == "Transmission_4.1.3.client" || client.ProfileId == "Transmission_4.1.4.client")
+                if (client.ProfileId == "Transmission_4.1.3.client" || client.ProfileId == "Transmission_4.1.4.client" || client.ProfileId == "Transmission_4.1.5.client")
                 {
                     Check(pairs.Single(p => p[0] == "numwant")[1] == (eventType == "&event=stopped" ? "0" : "80"), "Transmission numwant");
                     Check(!pairs.Any(p => p[0] == "corrupt" || p[0] == "requirecrypto"), "Transmission conditional parameters");
                 }
-                if (client.ProfileId == "rTorrent_ruTorrent_0.16.22_5.3.14.client" || client.ProfileId == "rTorrent_ruTorrent_0.16.26_5.3.19.client")
+                if (client.ProfileId == "rTorrent_ruTorrent_0.16.22_5.3.14.client" || client.ProfileId == "rTorrent_ruTorrent_0.16.26_5.3.19.client" || client.ProfileId == "rTorrent_ruTorrent_0.16.29_5.3.30.client")
                 {
                     Check(!pairs.Any(p => p[0] == "numwant"), "rTorrent default numwant omitted");
                     Check(url.IndexOf("&compact=1&key=", StringComparison.Ordinal) > 0, "rTorrent parameter order");
                 }
                 string[] expectedOrder = client.ProfileId switch
                 {
-                    "qBittorrent_5.3.0.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "corrupt", "key", "numwant", "compact", "no_peer_id", "supportcrypto", "redundant" },
-                    "uTorrent_3.6.0_build_47390.client" or "BitTorrent_7.11.0_build_47391.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "corrupt", "key", "numwant", "compact", "no_peer_id" },
-                    "Transmission_4.1.4.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "numwant", "key", "compact", "supportcrypto" },
-                    "rTorrent_ruTorrent_0.16.26_5.3.19.client" => new[] { "passkey", "info_hash", "peer_id", "compact", "key", "port", "uploaded", "downloaded", "left" },
+                    "qBittorrent_5.3.0.client" or "qBittorrent_5.3.2.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "corrupt", "key", "numwant", "compact", "no_peer_id", "supportcrypto", "redundant" },
+                    "uTorrent_3.6.0_build_47390.client" or "BitTorrent_7.11.0_build_47391.client" or "uTorrent_3.6.0_build_47414.client" or "BitTorrent_7.11.0_build_47415.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "corrupt", "key", "numwant", "compact", "no_peer_id" },
+                    "Transmission_4.1.4.client" or "Transmission_4.1.5.client" => new[] { "passkey", "info_hash", "peer_id", "port", "uploaded", "downloaded", "left", "numwant", "key", "compact", "supportcrypto" },
+                    "rTorrent_ruTorrent_0.16.26_5.3.19.client" or "rTorrent_ruTorrent_0.16.29_5.3.30.client" => new[] { "passkey", "info_hash", "peer_id", "compact", "key", "port", "uploaded", "downloaded", "left" },
                     _ => null
                 };
                 if (expectedOrder != null)
@@ -99,7 +99,7 @@ internal static class Program
                     var expected = expectedOrder.ToList();
                     if (eventType.Length > 0)
                     {
-                        bool eventAfterKey = client.ProfileId is "qBittorrent_5.3.0.client" or "uTorrent_3.6.0_build_47390.client" or "BitTorrent_7.11.0_build_47391.client";
+                        bool eventAfterKey = client.ProfileId is "qBittorrent_5.3.0.client" or "qBittorrent_5.3.2.client" or "uTorrent_3.6.0_build_47390.client" or "BitTorrent_7.11.0_build_47391.client" or "uTorrent_3.6.0_build_47414.client" or "BitTorrent_7.11.0_build_47415.client";
                         expected.Insert(eventAfterKey ? expected.IndexOf("numwant") : expected.Count, "event");
                     }
                     Check(pairs.Select(p => p[0]).SequenceEqual(expected), client.ProfileId + " source-verified parameter order");
@@ -114,11 +114,11 @@ internal static class Program
         Check(clients.Single(c => c.ProfileId == "Halite_0.4.0.4.client").Headers.Contains("Halite v 0.4.0.4"), "Halite user agent");
         var latestIdentities = new[]
         {
-            (Id: "qBittorrent_5.3.0.client", Prefix: "-qB5300-", Agent: "qBittorrent/5.3.0"),
-            (Id: "uTorrent_3.6.0_build_47390.client", Prefix: "-UT360S-", Agent: "uTorrent/360(113359134)(47390)"),
-            (Id: "BitTorrent_7.11.0_build_47391.client", Prefix: "-BT7b0S-", Agent: "BitTorrent/7110(258062623)(47391)"),
-            (Id: "Transmission_4.1.4.client", Prefix: "-TR4140-", Agent: "Transmission/4.1.4"),
-            (Id: "rTorrent_ruTorrent_0.16.26_5.3.19.client", Prefix: "-lt101A-", Agent: "rtorrent/0.16.26")
+            (Id: "qBittorrent_5.3.2.client", Prefix: "-qB5320-", Agent: "qBittorrent/5.3.2"),
+            (Id: "uTorrent_3.6.0_build_47414.client", Prefix: "-UT360S-", Agent: "uTorrent/360(113359158)(47414)"),
+            (Id: "BitTorrent_7.11.0_build_47415.client", Prefix: "-BT7b0S-", Agent: "BitTorrent/7110(258062647)(47415)"),
+            (Id: "Transmission_4.1.5.client", Prefix: "-TR4150-", Agent: "Transmission/4.1.5"),
+            (Id: "rTorrent_ruTorrent_0.16.29_5.3.30.client", Prefix: "-lt101D-", Agent: "rtorrent/0.16.29")
         };
         int dividerIndex = Array.FindIndex(clients, c => c.IsDivider);
         foreach (var identity in latestIdentities)
@@ -129,7 +129,8 @@ internal static class Program
             Check(clients[index].Headers.Contains("User-Agent: " + identity.Agent + "\r\n", StringComparison.Ordinal), identity.Id + " complete User-Agent identity");
         }
         Check(Array.FindIndex(clients, c => c.ProfileId == "qBittorrent_5.2.3.client") > dividerIndex, "Previous default remains available under Legacy");
-        foreach (string profile in new[] { "uTorrent_3.6.0_build_47254.client", "BitTorrent_7.11.0_build_47255.client", "uTorrent_3.6.0_build_47390.client", "BitTorrent_7.11.0_build_47391.client" })
+        Check(Array.FindIndex(clients, c => c.ProfileId == "qBittorrent_5.3.0.client") > dividerIndex, "Previous promoted default remains available under Legacy");
+        foreach (string profile in new[] { "uTorrent_3.6.0_build_47254.client", "BitTorrent_7.11.0_build_47255.client", "uTorrent_3.6.0_build_47390.client", "BitTorrent_7.11.0_build_47391.client", "uTorrent_3.6.0_build_47414.client", "BitTorrent_7.11.0_build_47415.client" })
         {
             TorrentClient client = clients.Single(c => c.ProfileId == profile);
             byte[] peer = DecodeBytes(client.PeerID);
@@ -182,7 +183,7 @@ internal static class Program
         TorrentClient[] reversed = clients.Reverse().ToArray();
         const string savedId = "Transmission_4.1.3.client";
         Check(reversed[Resolve(reversed, savedId, 0)].ProfileId == savedId, "Named selection survives reorder");
-        Check(clients[Resolve(clients, "missing.client", 0)].ProfileId == "qBittorrent_5.3.0.client", "Missing profile fallback");
+        Check(clients[Resolve(clients, "missing.client", 0)].ProfileId == "qBittorrent_5.3.2.client", "Missing profile fallback");
         Check(Resolve(Array.Empty<TorrentClient>(), savedId, 0) == -1, "Empty list fallback");
         var serializer = new XmlSerializer(typeof(ApplicationSettings));
         using var writer = new StringWriter();
