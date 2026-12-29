@@ -18,6 +18,9 @@ public interface IProxyClient
 
 	TcpClient CreateConnection(string destinationHost, int destinationPort);
 
+	// Negotiate on an already connected socket owned by the calling session.
+	void Negotiate(TcpClient client, string destinationHost, int destinationPort);
+
 	void CreateConnectionAsync(string destinationHost, int destinationPort);
 
 	void Close();

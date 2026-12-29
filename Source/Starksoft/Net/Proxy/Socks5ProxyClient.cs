@@ -220,9 +220,7 @@ public class Socks5ProxyClient : IProxyClient
 			}
 			_tcpClient = tcpClient;
 			tcpClient.Connect(_proxyHost, _proxyPort);
-			DetermineClientAuthMethod();
-			NegotiateServerAuthMethod(tcpClient);
-			SendCommand(tcpClient.GetStream(), 1, destinationHost, destinationPort);
+			Negotiate(tcpClient, destinationHost, destinationPort);
 			_tcpClient = null;
 			return tcpClient;
 		}
@@ -231,6 +229,13 @@ public class Socks5ProxyClient : IProxyClient
 			_tcpClient = null;
 			throw new ProxyException(string.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", _proxyHost, _proxyPort.ToString(CultureInfo.InvariantCulture)), innerException);
 		}
+	}
+
+	public void Negotiate(TcpClient client, string destinationHost, int destinationPort)
+	{
+		DetermineClientAuthMethod();
+		NegotiateServerAuthMethod(client);
+		SendCommand(client.GetStream(), 1, destinationHost, destinationPort);
 	}
 
 	private void DetermineClientAuthMethod()
@@ -333,8 +338,26 @@ public class Socks5ProxyClient : IProxyClient
 		destAddressBytes.CopyTo(array, 4);
 		destPortBytes.CopyTo(array, 4 + destAddressBytes.Length);
 		stream.Write(array, 0, array.Length);
-		byte[] array2 = new byte[255];
+		byte[] array2 = new byte[4 + 1 + 255 + 2];
 		ReadExact(stream, array2, 0, 4);
+		// Consume the entire bound address and port before TLS reads from the tunnel.
+		if (array2[0] != 5 || array2[2] != 0)
+		{
+			throw new ProxyException("Invalid SOCKS5 reply.");
+		}
+		int offset = 4;
+		if (array2[3] == 3)
+		{
+			ReadExact(stream, array2, offset++, 1);
+		}
+		int addressLength = array2[3] switch
+		{
+			1 => 4,
+			3 => array2[4],
+			4 => 16,
+			_ => throw new ProxyException("Invalid SOCKS5 address type.")
+		};
+		ReadExact(stream, array2, offset, addressLength + 2);
 		if (array2[1] != 0)
 		{
 			HandleProxyCommandError(array2, destinationHost, destinationPort);

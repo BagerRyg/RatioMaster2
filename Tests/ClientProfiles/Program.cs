@@ -35,8 +35,8 @@ internal static class Program
     private static void RunChecks()
     {
         Check(CatalogType.Assembly.GetName().Name == "RatioMaster2", "Executable assembly name");
-        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == "2.0.1.0", "Executable file version includes release");
-        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion == "2.0.1 (Build 77)", "Executable product version includes release");
+        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>().Version == "2.1.0.0", "Executable file version includes release");
+        Check(CatalogType.Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion == "2.1 (Build 78)", "Executable product version includes release");
         Check(CatalogType.Assembly.GetManifestResourceNames().Contains("RatioMaster.MainForm.resources"), "Main form resources survive executable rename");
         Check(CatalogType.Assembly.GetManifestResourceNames().Contains("RatioMaster.MemoryReader.resources"), "Memory reader resources survive executable rename");
         TorrentClient[] clients = ReadClients();
@@ -232,6 +232,7 @@ internal static class Program
         }
         Check(ReadClients().Select(c => c.ProfileId).SequenceEqual(clients.Select(c => c.ProfileId)), "Removing external directory restores bundled catalog");
 
+        SessionSafetyChecks.Run(Check);
         Console.WriteLine($"Passed {assertions} checks across {clients.Length - 1} profiles. No tracker requests sent.");
     }
 

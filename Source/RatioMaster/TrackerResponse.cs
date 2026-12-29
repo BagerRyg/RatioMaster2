@@ -53,6 +53,11 @@ internal class TrackerResponse
 			int bodyOffset = FindHeaderEnd(responseBytes);
 			_headers = Encoding.ASCII.GetString(responseBytes, 0, bodyOffset);
 			bool chunked = ParseHeaders(_headers);
+			if (StatusCode == 407)
+			{
+				// Proxy authentication errors do not have a bencoded tracker body.
+				return;
+			}
 			if (response_status_302 && !string.IsNullOrWhiteSpace(RedirectionURL))
 			{
 				doRedirect = true;

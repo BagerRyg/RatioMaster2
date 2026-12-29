@@ -7,9 +7,9 @@
 
 <br />
 <div align="center">
-  <img src="RM.ico" alt="RatioMaster 2.0 icon" width="80" height="80">
+  <img src="RM.ico" alt="RatioMaster 2.1 icon" width="80" height="80">
 
-  <h1 align="center">RatioMaster 2.0</h1>
+  <h1 align="center">RatioMaster 2.1</h1>
 
   <p align="center">
     A modernized RatioMaster release for spoofing torrent tracker upload/download announce data.
@@ -20,20 +20,22 @@
   </p>
 </div>
 
-## Latest Release: Build 77
+## Latest Release: Build 78
 
-December 29, 2026. App version **2.0.1**, Build **77**. Windows metadata for `RatioMaster2.exe`: file version **2.0.1.0**, product version **2.0.1 (Build 77)**.
+December 29, 2026. App version **2.1**, Build **78**. Windows metadata for `RatioMaster2.exe`: file version **2.1.0.0**, product version **2.1 (Build 78)**.
 
-Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2-B77-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B77).
+Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B78/RatioMaster2-B78-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B78/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B78).
 
 Changes since Build 75:
+
+Build 78 also hardens selected proxy and local-IP routing, preserves saved peer lists, drains session work before restart or exit, and removes only verified app-owned UPnP mappings.
 
 * Added qBittorrent 5.3.2, uTorrent 3.6.0 (47414), BitTorrent 7.11.0 (47415), rTorrent 0.16.29 / ruTorrent 5.3.30, and Transmission 4.1.5. qBittorrent 5.3.2 is the default; previous profiles remain under Legacy.
 * Updated version-specific User-Agents, peer-ID prefixes and build bytes. Rechecked request parameter order, key formats and HTTP headers against upstream source or official installer payloads, including qBittorrent's new default libtorrent 2.1.3 backend.
 * Rechecked Deluge 2.2.0, Halite 0.4.0.4 and BitTyrant 1.1.1; no newer stable release was verified. Vuze's existing 5.7.7.0 profile remains unverified. Full findings, sources and verification limits are in the [client audit](docs/CLIENTS.md).
 * Embedded **64 client profiles** in the standalone EXE. Offline regression coverage now includes all **67 profiles** (including the three older internal clients), new wire identities, event-specific queries and saved profile selection.
 
-Build 77 supports a self-contained Windows x64 EXE with no installed .NET runtime required. Client profiles are embedded; keep the `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. Release debug symbols remain disabled.
+Build 78 supports a self-contained Windows x64 EXE with no installed .NET runtime required. Client profiles are embedded; keep the `lng` folder and `ratiomaster.config` beside `RatioMaster2.exe`. Release debug symbols remain disabled.
 
 ## Build 75
 
@@ -55,13 +57,13 @@ Build 75 supports a self-contained Windows x64 EXE that needs no installed .NET 
 
 ## Introduction
 
-RatioMaster 2.0 is an improved and modified version of RatioMaster v1.9.1. The application was modernized by decompiling the original RatioMaster v1.9.1 source by Ratiomaster_06/Moofdev, then updating and extending it.
+RatioMaster 2.1 is an improved and modified version of RatioMaster v1.9.1. The application was modernized by decompiling the original RatioMaster v1.9.1 source by Ratiomaster_06/Moofdev, then updating and extending it.
 
 All original credits go to Ratiomaster_06/Moofdev.
 
 ## About The Project
 
-RatioMaster 2.0 is a Windows application used to spoof upload and download statistics to a torrent tracker. It does not upload real torrent data to peers. The only data being sent is tracker announce data, such as reported uploaded/downloaded amounts, selected client identity, peer ID, key, port, and related tracker parameters.
+RatioMaster 2.1 is a Windows application used to spoof upload and download statistics to a torrent tracker. It does not upload real torrent data to peers. The only data being sent is tracker announce data, such as reported uploaded/downloaded amounts, selected client identity, peer ID, key, port, and related tracker parameters.
 
 Use it carefully. Tracker behavior and rules vary.
 
@@ -69,13 +71,13 @@ Use it carefully. Tracker behavior and rules vary.
 
 ## Screenshots
 
-![RatioMaster 2.0 app preview](App_preview.png)
+![RatioMaster 2.1 app preview](App_preview.png)
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
 ## Features
 
-RatioMaster 2.0 introduces a new set of features, improvements, and changes:
+RatioMaster 2.1 introduces a new set of features, improvements, and changes:
 
 * Improved UI, with the addition of Dark Mode.
 * Updated framework from old .NET 8 -> .NET 10
@@ -101,7 +103,7 @@ RatioMaster 2.0 introduces a new set of features, improvements, and changes:
 
 ## Getting Started
 
-Download the [B77 standalone release](https://github.com/BagerRyg/RatioMaster2/releases/tag/B77), or build from source with the .NET SDK. Generated executable builds are published as release assets and are not tracked in the source repository.
+Download the [B78 standalone release](https://github.com/BagerRyg/RatioMaster2/releases/tag/B78), or build from source with the .NET SDK. Generated executable builds are published as release assets and are not tracked in the source repository.
 
 ### Prerequisites
 
@@ -131,7 +133,7 @@ Release builds disable debug symbols and map source paths to a generic location.
 
 ## Usage
 
-1. Open RatioMaster 2.0.
+1. Open RatioMaster 2.1.
 2. Load a `.torrent` file.
 3. Select the torrent client profile you want to emulate.
 4. Configure upload/download values and tracker settings.

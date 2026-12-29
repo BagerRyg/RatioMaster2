@@ -73,33 +73,76 @@ public class UPnPNat
 		}
 	}
 
-	public void AddPortMapping(PortMappingInfo portMapping)
+	internal IDisposable TryMapTcpPort(IPAddress address, int port)
 	{
-		if (uPnpNat == null || portMapping == null)
+		if (!Enabled)
 		{
-			return;
+			return null;
 		}
 		try
 		{
-			uPnpNat.StaticPortMappingCollection.Add(portMapping.ExternalPort, portMapping.Protocol, portMapping.InternalPort, portMapping.InternalHostName, portMapping.Enabled, portMapping.Description);
+			return TryMapTcpPort(uPnpNat.StaticPortMappingCollection, address, port, _mainForm.AddLogLine);
 		}
-		catch
+		catch (Exception ex)
 		{
+			_mainForm.AddLogLine("Warning: could not read UPnP mappings: " + ex.Message);
+			return null;
 		}
 	}
 
-	public void RemovePortMapping(PortMappingInfo portMapping)
+	internal static IDisposable TryMapTcpPort(IStaticPortMappingCollection mappings, IPAddress address, int port, Action<string> log)
 	{
-		if (uPnpNat == null || portMapping == null)
-		{
-			return;
-		}
+		const string protocol = "TCP";
+		string host = address.ToString();
+		string tag = "RatioMaster-" + Guid.NewGuid().ToString("N");
+		bool Matches(IStaticPortMapping entry) =>
+			entry != null && entry.ExternalPort == port && entry.InternalPort == port &&
+			entry.Protocol == protocol && entry.InternalClient == host && entry.Description == tag && entry.Enabled;
+
 		try
 		{
-			uPnpNat.StaticPortMappingCollection.Remove(portMapping.ExternalPort, portMapping.Protocol);
+			// A router may replace an existing entry on Add. Skip any port we cannot verify is free.
+			if (mappings.Count != 0 && mappings[port, protocol] != null)
+			{
+				log("UPnP port already mapped. Leaving it unchanged.");
+				return null;
+			}
+			if (!Matches(mappings.Add(port, protocol, port, host, true, tag)))
+			{
+				log("Warning: could not confirm UPnP mapping ownership.");
+				return null;
+			}
 		}
-		catch
+		catch (Exception ex)
 		{
+			log("Warning: UPnP mapping failed: " + ex.Message);
+			return null;
 		}
+
+		return new MappingLease(() =>
+		{
+			try
+			{
+				if (Matches(mappings[port, protocol]))
+				{
+					mappings.Remove(port, protocol);
+				}
+				else
+				{
+					log("Warning: UPnP mapping changed. Leaving it unchanged.");
+				}
+			}
+			catch (Exception ex)
+			{
+				log("Warning: UPnP cleanup failed: " + ex.Message);
+			}
+		});
+	}
+
+	private sealed class MappingLease(Action release) : IDisposable
+	{
+		private Action releaseOnce = release;
+
+		public void Dispose() => System.Threading.Interlocked.Exchange(ref releaseOnce, null)?.Invoke();
 	}
 }

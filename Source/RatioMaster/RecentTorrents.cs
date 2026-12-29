@@ -12,21 +12,21 @@ internal class RecentTorrents
 
 	public int RecentTorrentsListLength = 10;
 
-	private string TorrentsConfigDir = AppPaths.TorrentConfigDirectory;
+	private readonly string TorrentsConfigDir;
 
 	private FileStream myFileStream;
 
 	private XmlSerializer mySerializer = new XmlSerializer(typeof(ApplicationSettings));
 
-	public RecentTorrents(MainForm mainForm)
+	public RecentTorrents(MainForm mainForm, string configDirectory = null)
 	{
 		_mainForm = mainForm;
+		TorrentsConfigDir = configDirectory ?? AppPaths.TorrentConfigDirectory;
 	}
 
 	public List<RecentTorrentListItem> GetRecentTorrents()
 	{
 		List<RecentTorrentListItem> list = new List<RecentTorrentListItem>();
-		AppPaths.MigrateLegacyUserData();
 		if (!Directory.Exists(TorrentsConfigDir))
 		{
 			return list;

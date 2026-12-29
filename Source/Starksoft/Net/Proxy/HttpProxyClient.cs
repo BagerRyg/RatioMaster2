@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading;
 
 namespace Starksoft.Net.Proxy;
 
@@ -171,7 +170,7 @@ public class HttpProxyClient : IProxyClient
 			}
 			_tcpClient = tcpClient;
 			tcpClient.Connect(_proxyHost, _proxyPort);
-			SendConnectionCommand(tcpClient, destinationHost, destinationPort);
+			Negotiate(tcpClient, destinationHost, destinationPort);
 			_tcpClient = null;
 			return tcpClient;
 		}
@@ -182,25 +181,30 @@ public class HttpProxyClient : IProxyClient
 		}
 	}
 
-	private void SendConnectionCommand(TcpClient tcpClient, string host, int port)
+	public void Negotiate(TcpClient tcpClient, string host, int port)
 	{
 		NetworkStream stream = tcpClient.GetStream();
-		string s = string.Format(CultureInfo.InvariantCulture, "CONNECT {0}:{1} HTTP/1.0 \r\nHost: {0}:{1}\r\n\r\n", host, port.ToString(CultureInfo.InvariantCulture));
+		string authority = host.Contains(':') ? "[" + host + "]" : host;
+		string s = string.Format(CultureInfo.InvariantCulture, "CONNECT {0}:{1} HTTP/1.0\r\nHost: {0}:{1}\r\n\r\n", authority, port);
 		byte[] bytes = Encoding.ASCII.GetBytes(s);
 		stream.Write(bytes, 0, bytes.Length);
-		WaitForData(stream);
-		byte[] array = new byte[tcpClient.ReceiveBufferSize];
-		StringBuilder stringBuilder = new StringBuilder();
-		int num = 0;
-		long num2 = 0L;
-		do
+		// CONNECT headers can span packets. Leave the first tunnel byte for the caller.
+		var headers = new StringBuilder();
+		while (true)
 		{
-			num = stream.Read(array, 0, tcpClient.ReceiveBufferSize);
-			num2 += num;
-			stringBuilder.Append(Encoding.UTF8.GetString(array, 0, num));
+			int value = stream.ReadByte();
+			if (value < 0 || headers.Length >= 65536)
+			{
+				throw new ProxyException("Invalid or incomplete proxy response.");
+			}
+			headers.Append((char)value);
+			if (headers.Length >= 4 && headers[^4] == '\r' && headers[^3] == '\n'
+				&& headers[^2] == '\r' && headers[^1] == '\n')
+			{
+				break;
+			}
 		}
-		while (stream.DataAvailable);
-		ParseResponse(stringBuilder.ToString());
+		ParseResponse(headers.ToString());
 		if (_respCode != HttpResponseCodes.OK)
 		{
 			HandleProxyCommandError(host, port);
@@ -236,20 +240,6 @@ public class HttpProxyClient : IProxyClient
 		}
 		}
 		throw new ProxyException(message);
-	}
-
-	private void WaitForData(NetworkStream stream)
-	{
-		int num = 0;
-		while (!stream.DataAvailable)
-		{
-			Thread.Sleep(50);
-			num += 50;
-			if (num > 150000)
-			{
-				throw new ProxyException("A timeout while waiting for the proxy destination to respond.");
-			}
-		}
 	}
 
 	private void ParseResponse(string response)

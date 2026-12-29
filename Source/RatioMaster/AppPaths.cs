@@ -28,8 +28,6 @@ internal static class AppPaths
 
 	public static string TorrentConfigDirectory => Path.Combine(DataDirectory, "Torrents Config");
 
-	public static string LegacyTorrentConfigDirectory => Path.Combine(Application.StartupPath, "Torrents Config");
-
 	public static string PeerListDirectory => Path.Combine(DataDirectory, "PeerLists");
 
 	public static string RuntimeLogPath => Path.Combine(DataDirectory, "runtime.log");
@@ -39,14 +37,17 @@ internal static class AppPaths
 		Directory.CreateDirectory(DataDirectory);
 	}
 
-	public static void MigrateLegacyUserData()
+	public static void MigrateLegacyUserData() => MigrateLegacyUserData(Application.StartupPath, DataDirectory);
+
+	internal static void MigrateLegacyUserData(string source, string destination)
 	{
-		EnsureDataDirectory();
-		TryDataMaintenance(() => CopySanitizedIfMissing(LegacyConfigPath, ConfigPath), "migrate legacy settings");
-		TryDataMaintenance(() => CopySanitizedDirectoryFilesIfMissing(LegacyTorrentConfigDirectory, TorrentConfigDirectory, "*.config"), "migrate legacy torrent settings");
-		TryDataMaintenance(() => ScrubConfigFile(ConfigPath), "scrub application settings");
-		TryDataMaintenance(() => ScrubConfigDirectory(TorrentConfigDirectory), "scrub torrent settings");
-		TryDataMaintenance(() => DeleteDirectory(PeerListDirectory), "remove legacy peer lists");
+		Directory.CreateDirectory(destination);
+		string config = Path.Combine(destination, "ratiomaster.config");
+		string torrents = Path.Combine(destination, "Torrents Config");
+		TryDataMaintenance(() => CopySanitizedIfMissing(Path.Combine(source, "ratiomaster.config"), config), "migrate legacy settings");
+		TryDataMaintenance(() => CopySanitizedDirectoryFilesIfMissing(Path.Combine(source, "Torrents Config"), torrents, "*.config"), "migrate legacy torrent settings");
+		TryDataMaintenance(() => ScrubConfigFile(config), "scrub application settings");
+		TryDataMaintenance(() => ScrubConfigDirectory(torrents), "scrub torrent settings");
 	}
 
 	private static void CopySanitizedIfMissing(string sourcePath, string destinationPath)
@@ -89,7 +90,12 @@ internal static class AppPaths
 	{
 		if (File.Exists(path))
 		{
-			File.WriteAllText(path, ScrubConfigText(File.ReadAllText(path)));
+			string original = File.ReadAllText(path);
+			string sanitized = ScrubConfigText(original);
+			if (sanitized != original)
+			{
+				File.WriteAllText(path, sanitized);
+			}
 		}
 	}
 
@@ -101,14 +107,6 @@ internal static class AppPaths
 			content = Regex.Replace(content, "<" + element + @">.*?</" + element + ">", "<" + element + " />", RegexOptions.IgnoreCase | RegexOptions.Singleline);
 		}
 		return content;
-	}
-
-	private static void DeleteDirectory(string path)
-	{
-		if (Directory.Exists(path))
-		{
-			Directory.Delete(path, recursive: true);
-		}
 	}
 
 	private static void TryDataMaintenance(Action action, string operation)

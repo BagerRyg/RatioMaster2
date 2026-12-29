@@ -175,6 +175,11 @@ public class HttpProxyDirectClient : IProxyClient
 		}
 	}
 
+	public void Negotiate(TcpClient client, string destinationHost, int destinationPort)
+	{
+		// Plain HTTP forward proxies receive the absolute URL in the request.
+	}
+
 	public void CancelAsync()
 	{
 		if (_asyncWorker != null && !_asyncWorker.CancellationPending && _asyncWorker.IsBusy)

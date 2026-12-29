@@ -10,6 +10,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using BitTorrent;
 using NatTraversal;
@@ -20,9 +21,7 @@ namespace RatioMaster;
 
 public class MainForm : Form
 {
-	private const int TrackerSocketTimeoutMs = 15000;
-	private const int MaxTrackerResponseBytes = 4 * 1024 * 1024;
-	private const int MaxTrackerRedirects = 5;
+	private const string StoppedEvent = "&event=stopped";
 
 	public class KeyValuePair
 	{
@@ -41,8 +40,6 @@ public class MainForm : Form
 			return Value;
 		}
 	}
-
-	private delegate void stopTimerAndCountersCallback();
 
 	private delegate void SetCountersCallback(TorrentInfo torrentInfo);
 
@@ -106,13 +103,15 @@ public class MainForm : Form
 
 	public Icon iconForTray;
 
-	public TcpListener localListen;
-
 	public TorrentInfo currentTorrent;
 
 	public TorrentClient currentClient;
 
-	public ProxyInfo currentProxy;
+	private TrackerConnection connection;
+	private SessionWork session;
+	private Task cleanup = Task.CompletedTask;
+	private Task networkTest = Task.CompletedTask;
+	private readonly CancellationTokenSource lifetime = new();
 
 	private TorrentClientsEnum TorrentClientsObj;
 
@@ -350,13 +349,9 @@ public class MainForm : Form
 
 	public Button ResetCountersButton;
 
-	public UPnPNat upnPNat;
-
 	public ComboBox torrentFile;
 
 	public CheckBox checkSavePeers;
-
-	public bool upnPNatEnabled;
 
 	public bool torrentLoadedSuccessfully;
 
@@ -369,8 +364,6 @@ public class MainForm : Form
 	private bool updateProcessStarted;
 
 	private bool haveInitialPeers;
-
-	private PortMappingInfo TcpListenerMappingInfo;
 
 	public string ipAddress = "";
 
@@ -390,7 +383,7 @@ public class MainForm : Form
 
 	private long randomizedSeedRatioStopTarget;
 
-	private bool TestNetworkInProgress;
+	private bool exitRequested;
 
 	private FormStartPosition initialStartPosition = FormStartPosition.CenterScreen;
 
@@ -448,7 +441,7 @@ public class MainForm : Form
 		BackColor = DarkTheme.WindowColor;
 		ForeColor = DarkTheme.TextColor;
 		InitializeComponent();
-		Text = "RatioMaster 2.0";
+		Text = "RatioMaster 2.1";
 		cbbInterfaceTheme.SelectedItem = DarkTheme.CurrentThemeName;
 		DarkTheme.Apply(this);
 		DarkTheme.Apply(menuRightClickTray);
@@ -702,7 +695,7 @@ public class MainForm : Form
 		this.exitToolStripMenuItem.Text = "Exit";
 		this.exitToolStripMenuItem.Click += new System.EventHandler(exitToolStripMenuItem_Click);
 		this.trayIcon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.Info;
-		this.trayIcon.BalloonTipTitle = "RatioMaster 2.0";
+		this.trayIcon.BalloonTipTitle = "RatioMaster 2.1";
 		this.trayIcon.ContextMenuStrip = this.menuRightClickTray;
 		this.trayIcon.Icon = (System.Drawing.Icon)resources.GetObject("trayIcon.Icon");
 		this.trayIcon.BalloonTipClosed += new System.EventHandler(trayIcon_BalloonTipClosed);
@@ -793,7 +786,7 @@ public class MainForm : Form
 		this.versionAboutLabel.Name = "versionAboutLabel";
 		this.versionAboutLabel.Size = new System.Drawing.Size(520, 25);
 		this.versionAboutLabel.TabIndex = 1;
-		this.versionAboutLabel.Text = "Version 2.0.1 (Build 77) using .NET 10.0";
+		this.versionAboutLabel.Text = "Version 2.1 (Build 78) using .NET 10.0";
 		this.versionAboutLabel.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.label2.AutoSize = false;
 		this.label2.BackColor = System.Drawing.Color.Transparent;
@@ -806,7 +799,7 @@ public class MainForm : Form
 		this.label2.Padding = new System.Windows.Forms.Padding(0);
 		this.label2.Size = new System.Drawing.Size(400, 56);
 		this.label2.TabIndex = 0;
-		this.label2.Text = "RatioMaster 2.0";
+		this.label2.Text = "RatioMaster 2.1";
 		this.label2.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
 		this.tabLog.Controls.Add(this.saveLogButton);
 		this.tabLog.Controls.Add(this.checkLogEnabled);
@@ -1647,7 +1640,7 @@ public class MainForm : Form
 		base.Name = "MainForm";
 		this.RightToLeftLayout = true;
 		base.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-		this.Text = "RatioMaster 2.0";
+		this.Text = "RatioMaster 2.1";
 		base.Load += new System.EventHandler(Form1_Load);
 		base.Shown += new System.EventHandler(Form1_Shown);
 		base.DragDrop += new System.Windows.Forms.DragEventHandler(Form1_DragDrop);
@@ -1716,20 +1709,16 @@ public class MainForm : Form
 	{
 		applicationSettings = new ApplicationSettings(this);
 		TorrentClientsObj = new TorrentClientsEnum(this);
-		versionAboutLabel.Text = "Version 2.0.1 (Build 77) using .NET 10.0";
+		versionAboutLabel.Text = "Version 2.1 (Build 78) using .NET 10.0";
 		InitLocalization();
+		UseDNS();
 		deployDefaultValues();
 		TorrentClientsBox_SelectedIndexChanged(null, null);
 		RuntimeLog.SetEnabled(checkLogEnabled.Checked);
 		loadSelectedLanguage();
-		ParseCommandLine();
-		UseDNS();
 		GetSystemVersion();
 		GetJavaInfo();
-		Thread thread = new Thread(GetUpnpInfo);
-		thread.Name = "GetUpnpInfo() Thread";
-		thread.IsBackground = true;
-		thread.Start();
+		ParseCommandLine();
 		DeployRecentTorrents();
 	}
 
@@ -1778,13 +1767,6 @@ public class MainForm : Form
 		{
 			torrentFile.EndUpdate();
 		}
-	}
-
-	private void GetUpnpInfo()
-	{
-		upnPNat = new UPnPNat(this);
-		upnPNatEnabled = upnPNat.Enabled;
-		_ = upnPNat.Enabled;
 	}
 
 	private void GetJavaInfo()
@@ -2016,91 +1998,61 @@ public class MainForm : Form
 
 	private void OpenTcpListener()
 	{
+		NetworkRoute route = connection.Route;
+		if (!checkTCPListen.Checked || session.IsListening || route.UsesProxy)
+		{
+			return;
+		}
+		int port = int.Parse(currentTorrent.port);
+		IPAddress local = route.LocalAddress ?? IPAddress.Any;
+		IPAddress mappingAddress = checkUPnP.Checked && IPAddress.TryParse(ipAddress, out IPAddress address)
+			? address : null;
+		session.StartListener(token => AcceptTcpConnection(local, port, mappingAddress, token));
+	}
+
+	private void AcceptTcpConnection(IPAddress local, int port, IPAddress mappingAddress, CancellationToken token)
+	{
 		try
 		{
-			if (checkTCPListen.Checked && localListen == null && currentProxy.proxyType == ProxyType.None)
+			using var listener = new TcpListener(local, port);
+			token.ThrowIfCancellationRequested();
+			listener.Start();
+			using var cancel = token.Register(listener.Stop);
+			AddLogLine("Started TCP listener on port " + port);
+			var router = mappingAddress == null || token.IsCancellationRequested ? null : new UPnPNat(this);
+			using var mapping = token.IsCancellationRequested ? null : router?.TryMapTcpPort(mappingAddress, port);
+			while (!token.IsCancellationRequested)
 			{
-				if (upnPNatEnabled && checkUPnP.Checked)
+				using Socket socket = listener.AcceptSocket();
+				using var closeSocket = token.Register(socket.Dispose);
+				using var networkStream = new NetworkStream(socket);
+				networkStream.ReadTimeout = 1000;
+				networkStream.WriteTimeout = 1000;
+				byte[] array = new byte[68];
+				bool completeHandshake = ReadHandshake(networkStream, array);
+				byte[] infoHash = currentTorrentFile?.InfoHash;
+				if (completeHandshake && infoHash != null && HandshakeMatches(array, infoHash))
 				{
-					TcpListenerMappingInfo = new PortMappingInfo("RatioMaster", "TCP", ipAddress, int.Parse(currentTorrent.port), IPAddress.Parse(ipAddress), int.Parse(currentTorrent.port), enabled: true);
-					upnPNat.AddPortMapping(TcpListenerMappingInfo);
+					byte[] array2 = createHandshakeResponse();
+					if (array2 != null)
+					{
+						networkStream.Write(array2, 0, array2.Length);
+						Array.Clear(array2, 0, array2.Length);
+					}
 				}
-				if (comboBindIp.SelectedIndex > 0)
+				if (infoHash != null)
 				{
-					IPAddress localaddr = IPAddress.Parse(comboBindIp.SelectedItem.ToString());
-					localListen = new TcpListener(localaddr, int.Parse(currentTorrent.port));
+					Array.Clear(infoHash, 0, infoHash.Length);
 				}
-				else
-				{
-					localListen = new TcpListener(IPAddress.Any, int.Parse(currentTorrent.port));
-				}
-				localListen.Start();
-				AddLogLine("Started TCP listener on port " + currentTorrent.port);
-				Thread thread = new Thread(AcceptTcpConnection);
-				thread.Name = "AcceptTcpConnection() Thread";
-				thread.IsBackground = true;
-				thread.Start();
+				Array.Clear(array, 0, array.Length);
 			}
 		}
 		catch (Exception ex)
 		{
-			AddLogLine("Failed to open Tcp Listener: " + ex.Message);
-			if (localListen != null)
+			if (!token.IsCancellationRequested)
 			{
-				localListen.Stop();
-				localListen = null;
+				AddLogLine("TCP listener failed: " + ex.Message);
 			}
-		}
-	}
-
-	private void AcceptTcpConnection()
-	{
-		Socket socket = null;
-		try
-		{
-			while (true)
-			{
-				socket = localListen.AcceptSocket();
-				byte[] array = new byte[68];
-				if (socket != null && socket.Connected)
-				{
-					AddLogLine("Client connected");
-					NetworkStream networkStream = new NetworkStream(socket);
-					networkStream.ReadTimeout = 1000;
-					bool completeHandshake = ReadHandshake(networkStream, array);
-					byte[] infoHash = currentTorrentFile?.InfoHash;
-					if (completeHandshake && infoHash != null && HandshakeMatches(array, infoHash))
-					{
-						byte[] array2 = createHandshakeResponse();
-						if (array2 != null)
-						{
-							networkStream.Write(array2, 0, array2.Length);
-							Array.Clear(array2, 0, array2.Length);
-						}
-					}
-					if (infoHash != null)
-					{
-						Array.Clear(infoHash, 0, infoHash.Length);
-					}
-					Array.Clear(array, 0, array.Length);
-					socket.Close();
-					networkStream.Close();
-					networkStream.Dispose();
-				}
-			}
-		}
-		catch (Exception ex2)
-		{
-			AddLogLine("Error in AcceptTcpConnection(): " + ex2.Message);
-		}
-		finally
-		{
-			if (socket != null)
-			{
-				socket.Close();
-				AddLogLine("Closed socket");
-			}
-			CloseTcpListener();
 		}
 	}
 
@@ -2170,75 +2122,88 @@ public class MainForm : Form
 		return array;
 	}
 
-	private void CloseTcpListener()
-	{
-		try
-		{
-			if (upnPNatEnabled && checkUPnP.Checked && TcpListenerMappingInfo != null)
-			{
-				upnPNat.RemovePortMapping(TcpListenerMappingInfo);
-			}
-		}
-		catch (Exception ex)
-		{
-			AddLogLine("Warning: failed to remove UPnP port mapping: " + ex.Message);
-		}
-		if (localListen != null)
-		{
-			localListen.Stop();
-			localListen = null;
-			AddLogLine("TCP Listener closed");
-		}
-	}
-
 	public void UseDNS()
 	{
-		string bindToIp = applicationSettings.bindToIp;
-		int selectedIndex = 0;
-		int num = 0;
-		string hostName = Dns.GetHostName();
-		AddLogLine("Host Name = " + hostName);
-		IPHostEntry hostEntry = Dns.GetHostEntry(hostName);
 		comboBindIp.Items.Clear();
 		comboBindIp.Items.Add(new KeyValuePair("default", lclzManager.TranslateMessage("defaultBinding", "Default")));
-		if (hostEntry.AddressList.Length > 0)
+		try
 		{
-			ipAddress = hostEntry.AddressList[0].ToString();
-		}
-		IPAddress[] addressList = hostEntry.AddressList;
-		foreach (IPAddress iPAddress in addressList)
-		{
-			num++;
-			AddLogLine("IPAddress = " + iPAddress.ToString() + " Family=" + iPAddress.AddressFamily);
-			comboBindIp.Items.Add(new KeyValuePair(iPAddress, iPAddress.ToString()));
-			if (bindToIp == iPAddress.ToString())
+			foreach (IPAddress address in NetworkRoute.ActiveAddresses())
 			{
-				selectedIndex = num;
+				comboBindIp.Items.Add(new KeyValuePair(address, address.ToString()));
 			}
 		}
-		comboBindIp.SelectedIndex = selectedIndex;
+		catch (System.Net.NetworkInformation.NetworkInformationException ex)
+		{
+			AddLogLine("Could not list local IP addresses: " + ex.Message);
+		}
+		RestoreBinding(applicationSettings.bindToIp);
+	}
+
+	internal void RestoreBinding(string saved)
+	{
+		if (comboBindIp.Items.Count == 0)
+		{
+			return;
+		}
+		int index = 0;
+		if (!string.IsNullOrEmpty(saved) && saved != "default")
+		{
+			index = comboBindIp.FindStringExact(saved);
+			if (index < 0)
+			{
+				// Keep an unavailable address selected so startup and saving cannot silently switch to Default.
+				index = comboBindIp.Items.Add(new KeyValuePair(saved, saved));
+			}
+		}
+		comboBindIp.SelectedIndex = index;
 		SetLocalIpBinding();
 	}
 
 	public void SetLocalIpBinding()
 	{
-		if (comboBindIp.SelectedIndex > 0)
+		UseLocalIpBinding = comboBindIp.SelectedIndex > 0;
+		ipAddress = UseLocalIpBinding ? comboBindIp.SelectedItem.ToString() : "";
+		if (!UseLocalIpBinding)
 		{
-			UseLocalIpBinding = true;
-			ipAddress = comboBindIp.SelectedItem.ToString();
+			foreach (KeyValuePair item in comboBindIp.Items)
+			{
+				if (item.Key is IPAddress address && !IPAddress.IsLoopback(address) && address.AddressFamily == AddressFamily.InterNetwork)
+				{
+					ipAddress = address.ToString();
+					break;
+				}
+			}
 		}
-		else
-		{
-			UseLocalIpBinding = false;
-		}
+	}
+
+	private NetworkRoute GetNetworkRoute()
+	{
+		return new NetworkRoute(GetCurrentProxy(), UseLocalIpBinding ? ipAddress : null,
+			UseLocalIpBinding ? NetworkRoute.ActiveAddresses() : Array.Empty<IPAddress>());
 	}
 
 	private void StartButton_Click(object sender, EventArgs e)
 	{
+		if (session != null || exitRequested)
+		{
+			return;
+		}
+		NetworkRoute route;
+		try
+		{
+			route = GetNetworkRoute();
+		}
+		catch (Exception ex)
+		{
+			ShowDarkMessage(ex.Message, "Network settings", MessageBoxIcon.Error);
+			return;
+		}
 		seedMode = false;
+		haveInitialPeers = false;
+		stopParamsUpdateInProgress = false;
 		randomizedSeedRatioStopTarget = 0L;
 		currentClient = getCurrentClient();
-		currentProxy = GetCurrentProxy();
 		currentTorrent = getCurrentTorrent();
 		if (currentTorrent.trackerUri == null)
 		{
@@ -2248,45 +2213,87 @@ public class MainForm : Form
 		updateScrapStats("", "", "");
 		totalRunningTimeCounter = 0;
 		timerValue.Text = "updating...";
-		StartButton.Enabled = false;
-		StopButton.Enabled = true;
-		manualUpdateButton.Enabled = true;
-		ResetCountersButton.Visible = true;
+		session = new SessionWork();
+		connection = new TrackerConnection(route, BuildTrackerRequest, AddLogLine);
+		SetSessionControls(true);
 		OpenTcpListener();
-		Thread thread = new Thread(startProcess);
-		thread.Name = "startProcess() Thread";
-		thread.IsBackground = true;
-		thread.Start();
+		QueueEvent("&event=started");
 		serverUpdateTimer.Start();
 	}
 
-	private void StopButton_Click(object sender, EventArgs e)
+	private void SetSessionControls(bool active)
 	{
-		stopTimerAndCounters();
-		Thread thread = new Thread(stopProcess);
-		thread.Name = "stopProcess() Thread";
-		thread.IsBackground = true;
-		thread.Start();
+		StartButton.Enabled = !active && !exitRequested;
+		StopButton.Enabled = active;
+		manualUpdateButton.Enabled = active;
+		ResetCountersButton.Visible = active;
+		groupTorrentFile.Enabled = !active;
+		TorrentClientsBox.Enabled = !active;
+		comboBindIp.Enabled = !active;
+		proxySettingsGroup.Enabled = !active;
+		checkTCPListen.Enabled = !active;
+		checkUPnP.Enabled = !active;
 	}
 
-	private void stopTimerAndCounters()
+	private async void StopButton_Click(object sender, EventArgs e)
 	{
-		if (StartButton.InvokeRequired)
+		await StopSessionAsync(notify: true);
+	}
+
+	private Task StopSessionAsync(bool notify, string error = null)
+	{
+		if (session != null && !session.IsStopping)
 		{
-			stopTimerAndCountersCallback method = stopTimerAndCounters;
-			Invoke(method, new object[0]);
-			return;
+			cleanup = FinishSessionAsync(notify, error);
 		}
+		return cleanup;
+	}
+
+	private async Task FinishSessionAsync(bool notify, string error)
+	{
 		serverUpdateTimer.Stop();
-		StartButton.Enabled = true;
+		updateProcessStarted = false;
 		StopButton.Enabled = false;
 		manualUpdateButton.Enabled = false;
 		ResetCountersButton.Visible = false;
-		CloseTcpListener();
-		temporaryIntervalCounter = 0;
-		timerValue.Text = "0";
+		string caption = StopButton.Text;
+		StopButton.Text = "Stopping…";
+		timerValue.Text = "Stopping…";
+		try
+		{
+			await session.StopAsync(notify ? NotifyStoppedAsync : null);
+		}
+		catch (Exception ex)
+		{
+			error ??= ex.Message;
+		}
+		finally
+		{
+			temporaryIntervalCounter = 0;
+			timerValue.Text = "0";
+			StopButton.Text = caption;
+			currentTorrent.numberOfPeers = "0";
+			session = null;
+			connection = null;
+			SetSessionControls(false);
+		}
+		if (!exitRequested && !string.IsNullOrEmpty(error))
+		{
+			ShowDarkMessage(error, "Session stopped", MessageBoxIcon.Error);
+		}
+	}
+
+	private async Task NotifyStoppedAsync(CancellationToken token)
+	{
 		currentTorrent.numberOfPeers = "0";
-		updateProcessStarted = false;
+		try
+		{
+			await SendEventToTrackerAsync(currentTorrent, StoppedEvent, token);
+		}
+		catch (OperationCanceledException) when (token.IsCancellationRequested)
+		{
+			AddLogLine("Warning: stop notification timed out.");
+		}
 	}
 
 	private void updateInterval(string interval)
@@ -2386,14 +2393,15 @@ public class MainForm : Form
 				timerValue.Text = ConvertToTime(num);
 				return;
 			}
+			if (session.IsBusy)
+			{
+				return;
+			}
 			randomiseSpeeds();
 			OpenTcpListener();
-			Thread thread = new Thread(continueProcess);
-			thread.IsBackground = true;
 			temporaryIntervalCounter = 0;
 			timerValue.Text = "0";
-			thread.Name = "continueProcess() Thread";
-			thread.Start();
+			QueueEvent("");
 		}
 	}
 
@@ -2402,35 +2410,35 @@ public class MainForm : Form
 		ClearLog();
 	}
 
-	public void stopProcess()
+	private void QueueEvent(string eventType)
 	{
-		sendEventToTracker(currentTorrent, "&event=stopped");
-	}
-
-	public void completedProcess()
-	{
-		if (sendEventToTracker(currentTorrent, "&event=completed"))
+		session.Queue(async token =>
 		{
-			requestScrapeFromTracker(currentTorrent);
-		}
-	}
-
-	public void continueProcess()
-	{
-		if (sendEventToTracker(currentTorrent, ""))
-		{
-			requestScrapeFromTracker(currentTorrent);
-		}
-	}
-
-	public void startProcess()
-	{
-		stopParamsUpdateInProgress = false;
-		if (sendEventToTracker(currentTorrent, "&event=started") || checkIgnoreTimeout.Checked)
-		{
-			updateProcessStarted = true;
-			requestScrapeFromTracker(currentTorrent);
-		}
+			try
+			{
+				bool success = await SendEventToTrackerAsync(currentTorrent, eventType, token);
+				token.ThrowIfCancellationRequested();
+				if (!success)
+				{
+					return;
+				}
+				if (eventType == "&event=started")
+				{
+					updateProcessStarted = true;
+				}
+				await RequestScrapeFromTrackerAsync(currentTorrent, token);
+			}
+			catch (Exception ex)
+			{
+				if (token.IsCancellationRequested)
+				{
+					return;
+				}
+				AddLogLine("Session stopped: " + ex.Message);
+				// Cleanup awaits this request, so we cannot await it here.
+				_ = StopSessionAsync(notify: false, error: ex.Message);
+			}
+		});
 	}
 
 	public void deployDefaultValues()
@@ -2471,8 +2479,7 @@ public class MainForm : Form
 			result.proxyType = ProxyType.HttpDirect;
 			break;
 		default:
-			result.proxyType = ProxyType.None;
-			break;
+			throw new RouteUnavailableException("Select a valid proxy type before starting.");
 		}
 		result.proxyServer = textProxyHost.Text;
 		result.proxyPort = ParseValidInt(textProxyPort.Text, 0);
@@ -2788,10 +2795,7 @@ public class MainForm : Form
 				currentTorrent = torrentInfo;
 				seedMode = true;
 				temporaryIntervalCounter = 0;
-				Thread thread = new Thread(completedProcess);
-				thread.Name = "completedProcess() Thread";
-				thread.IsBackground = true;
-				thread.Start();
+				QueueEvent("&event=completed");
 			}
 		}
 		currentTorrent = torrentInfo;
@@ -2809,7 +2813,7 @@ public class MainForm : Form
 		fileSize.Text = ((num3 >= 100f) ? "100" : num3.ToString("F2"));
 	}
 
-	public void requestScrapeFromTracker(TorrentInfo torrentInfo)
+	private async Task RequestScrapeFromTrackerAsync(TorrentInfo torrentInfo, CancellationToken token)
 	{
 		if (!checkRequestScrap.Checked || scrapStatsUpdated)
 		{
@@ -2825,7 +2829,8 @@ public class MainForm : Form
 				return;
 			}
 			Uri reqUri = new Uri(scrapeUrlString);
-			trackerResponse = MakeWebRequestEx(reqUri);
+			trackerResponse = await connection.SendAsync(reqUri, token);
+			token.ThrowIfCancellationRequested();
 			if (trackerResponse == null || trackerResponse.Dict == null)
 			{
 				return;
@@ -2860,7 +2865,7 @@ public class MainForm : Form
 				AddLogLine("Warning: tracker returned an unexpected scrape value.");
 			}
 		}
-		catch (Exception ex)
+		catch (Exception ex) when (ex is not RouteUnavailableException && !token.IsCancellationRequested)
 		{
 			AddLogLine("Error: " + ex.Message);
 		}
@@ -2903,7 +2908,7 @@ public class MainForm : Form
 		scrapStatsUpdated = true;
 	}
 
-	public bool sendEventToTracker(TorrentInfo torrentInfo, string eventType)
+	private async Task<bool> SendEventToTrackerAsync(TorrentInfo torrentInfo, string eventType, CancellationToken token)
 	{
 		scrapStatsUpdated = false;
 		currentTorrent = torrentInfo;
@@ -2919,6 +2924,7 @@ public class MainForm : Form
 		}
 		foreach (string text in array)
 		{
+			token.ThrowIfCancellationRequested();
 			TrackerResponse trackerResponse = null;
 			try
 			{
@@ -2926,7 +2932,12 @@ public class MainForm : Form
 				currentTorrent.trackerUri = new Uri(text);
 				string urlString = getUrlString(torrentInfo, eventType, text);
 				Uri reqUri = new Uri(urlString);
-				trackerResponse = MakeWebRequestEx(reqUri);
+				trackerResponse = await connection.SendAsync(reqUri, token);
+				token.ThrowIfCancellationRequested();
+				if (eventType == StoppedEvent)
+				{
+					return true;
+				}
 				if (trackerResponse == null)
 				{
 					trackerError = "No tracker response";
@@ -3025,7 +3036,7 @@ public class MainForm : Form
 				peerList.ClearSensitiveData();
 				return true;
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (ex is not RouteUnavailableException && !token.IsCancellationRequested)
 			{
 				trackerError = ex.Message;
 				AddLogLine("Tracker failed: " + text + " - " + trackerError);
@@ -3035,19 +3046,22 @@ public class MainForm : Form
 				trackerResponse?.ClearSensitiveData();
 			}
 		}
-		if (!checkIgnoreFailureReason.Checked && !string.IsNullOrEmpty(trackerError))
+		if (eventType == StoppedEvent)
+		{
+			return false;
+		}
+		if (!checkIgnoreFailureReason.Checked && !string.IsNullOrEmpty(trackerError)
+			&& !(trackerError == "No tracker response" && checkIgnoreTimeout.Checked))
 		{
 			if (HandleTrackerBackoff(trackerError))
 			{
 				return true;
 			}
-			stopTimerAndCounters();
-			ShowDarkMessage(trackerError, "Tracker Response", MessageBoxIcon.Hand);
-			return false;
+			throw new IOException(trackerError);
 		}
 		updateInterval("1200");
 		haveInitialPeers = true;
-		return checkIgnoreFailureReason.Checked;
+		return checkIgnoreFailureReason.Checked || checkIgnoreTimeout.Checked;
 	}
 
 	private bool HandleTrackerBackoff(string trackerError)
@@ -3070,6 +3084,10 @@ public class MainForm : Form
 		{
 			Invoke(new Action<string, string, MessageBoxIcon>(ShowDarkMessage), message, title, icon);
 			return;
+		}
+		if (WindowState == FormWindowState.Minimized)
+		{
+			winRestore();
 		}
 		DarkTheme.ShowMessage(this, message, title, icon);
 	}
@@ -3159,325 +3177,12 @@ public class MainForm : Form
 		logWindow.Clear();
 	}
 
-	private IProxyClient CreateProxyClient()
+	private string BuildTrackerRequest(Uri uri, string target)
 	{
-		return CreateProxyClient(currentProxy);
-	}
-
-	private IProxyClient CreateProxyClient(ProxyInfo _currentProxy)
-	{
-		ProxyClientFactory proxyClientFactory = new ProxyClientFactory();
-		return proxyClientFactory.CreateProxyClient(_currentProxy.proxyType, _currentProxy.proxyServer, _currentProxy.proxyPort);
-	}
-
-	private TcpClient CreateProxyConnection(IProxyClient proxy, string host, int port)
-	{
-		TcpClient tcpClient = null;
-		if (proxy != null)
-		{
-			if (UseLocalIpBinding)
-			{
-				int num = random.Next(1025, 65535);
-				AddLogLine("Binding socket to IP address: " + ipAddress + ":" + num);
-				proxy.BindIpEndpoint = new IPEndPoint(IPAddress.Parse(ipAddress), num);
-			}
-			tcpClient = proxy.CreateConnection(host, port);
-		}
-		else
-		{
-			tcpClient = new TcpClient();
-			if (UseLocalIpBinding)
-			{
-				int num2 = random.Next(1025, 65535);
-				AddLogLine("Binding socket to IP address: " + ipAddress + ":" + num2);
-				tcpClient.Client.Bind(new IPEndPoint(IPAddress.Parse(ipAddress), num2));
-			}
-			tcpClient.Connect(host, port);
-		}
-		tcpClient.ReceiveTimeout = TrackerSocketTimeoutMs;
-		tcpClient.SendTimeout = TrackerSocketTimeoutMs;
-		return tcpClient;
-	}
-
-	private TrackerResponse MakeWebRequestExSsl(Uri reqUri, int redirectDepth = 0)
-	{
-		TrackerResponse trackerResponse = null;
-		try
-		{
-			string text = reqUri.Host;
-			int port = reqUri.Port;
-			string pathAndQuery = reqUri.PathAndQuery;
-			AddLogLine("----------- Connecting to tracker : " + text + " -------- Port : " + port);
-			if (port != 80)
-			{
-				text = text + ":" + port;
-			}
-			string text2 = currentClient.Headers.Replace("{host}", text);
-			text2 = text2.Replace("{javaver}", JavaInfo.Get().CurrentVersion);
-			text2 = text2.Replace("{osver}", OsInfo.Get().ShortVersion);
-			string text3 = NormalizeCommand("GET " + pathAndQuery + " " + currentClient.HttpProtocol + "\r\n" + text2 + "\r\n");
-			AddLogLine("Sending HTTPS announce request to " + SensitiveDataRedactor.TrackerEndpoint(reqUri.ToString()));
-			TrackerSslClient trackerSslClient = new TrackerSslClient(reqUri, this);
-			MemoryStream memoryStream = trackerSslClient.ConnectToServer(text3);
-			if (memoryStream == null)
-			{
-				AddLogLine("Error : Tracker Response is empty");
-				return null;
-			}
-			trackerResponse = new TrackerResponse(memoryStream);
-			if (trackerResponse.doRedirect)
-			{
-				Uri redirectUri = GetValidTrackerRedirect(reqUri, trackerResponse.RedirectionURL, redirectDepth);
-				if (redirectUri == null)
-				{
-					trackerResponse.ClearSensitiveData();
-					memoryStream.Dispose();
-					return null;
-				}
-				trackerResponse.ClearSensitiveData();
-				memoryStream.Dispose();
-				return MakeWebRequestEx(redirectUri, redirectDepth + 1);
-			}
-			AddLogLine("Tracker response status: HTTP " + trackerResponse.StatusCode);
-			if (trackerResponse.Dict == null)
-			{
-				AddLogLine("Failed to decode tracker response.");
-			}
-			memoryStream.Dispose();
-		}
-		catch (Exception ex)
-		{
-			AddLogLine("Exception:" + ex.Message);
-		}
-		return trackerResponse;
-	}
-
-	private TrackerResponse MakeWebRequestEx(Uri reqUri, int redirectDepth = 0)
-	{
-		if (reqUri.Scheme.ToLower() == "https")
-		{
-			return MakeWebRequestExSsl(reqUri, redirectDepth);
-		}
-		Encoding encoding = Encoding.GetEncoding(28591);
-		IProxyClient proxyClient = null;
-		TrackerResponse trackerResponse = null;
-		TcpClient tcpClient = null;
-		try
-		{
-			string text = reqUri.Host;
-			int port = reqUri.Port;
-			string text2 = reqUri.PathAndQuery;
-			proxyClient = CreateProxyClient();
-			AddLogLine("----------- Connecting to tracker : " + text + " -------- Port : " + port);
-			int num = 0;
-			bool flag = false;
-			while (num < 5 && !flag)
-			{
-				try
-				{
-					tcpClient = CreateProxyConnection(proxyClient, text, port);
-					AddLogLine("Local end point=" + tcpClient.Client.LocalEndPoint);
-					flag = true;
-					AddLogLine("Connected Successfully");
-				}
-				catch (Exception ex)
-				{
-					AddLogLine("Exception: " + ex.Message);
-					AddLogLine("Failed connection attempt: " + num);
-					num++;
-					CloseTcpClient(tcpClient);
-				}
-			}
-			if (!flag)
-			{
-				CloseTcpClient(tcpClient);
-				return trackerResponse;
-			}
-			if (port != 80)
-			{
-				text = text + ":" + port;
-			}
-			if (currentProxy.proxyType == ProxyType.HttpDirect)
-			{
-				text2 = "http://" + text + text2;
-			}
-			string text3 = currentClient.Headers.Replace("{host}", text);
-			text3 = text3.Replace("{javaver}", JavaInfo.Get().CurrentVersion);
-			text3 = text3.Replace("{osver}", OsInfo.Get().ShortVersion);
-			string text4 = NormalizeCommand("GET " + text2 + " " + currentClient.HttpProtocol + "\r\n" + text3 + "\r\n");
-			AddLogLine("Sending HTTP announce request to " + SensitiveDataRedactor.TrackerEndpoint(reqUri.ToString()));
-			byte[] requestBytes = encoding.GetBytes(text4);
-			SendAll(tcpClient.Client, requestBytes);
-			Array.Clear(requestBytes, 0, requestBytes.Length);
-			MemoryStream memoryStream = new MemoryStream();
-			try
-			{
-				byte[] array = new byte[32768];
-				AddLogLine("Waiting for tracker response...");
-				while (true)
-				{
-					AddLogLine("Receiving...");
-					int num3 = tcpClient.Client.Receive(array);
-					if (num3 == 0)
-					{
-						AddLogLine("End of tracker response.");
-						break;
-					}
-					AddLogLine("Received tracker response, length = " + num3);
-					if (memoryStream.Length + num3 > MaxTrackerResponseBytes)
-					{
-						AddLogLine("Tracker response exceeded the 4 MB limit.");
-						memoryStream.Dispose();
-						memoryStream = null;
-						CloseTcpClient(tcpClient);
-						return null;
-					}
-					memoryStream.Write(array, 0, num3);
-					if (IsCompleteHttpMessage(memoryStream))
-					{
-						AddLogLine("End of HTTP response.");
-						break;
-					}
-				}
-				if (memoryStream.Length == 0)
-				{
-					AddLogLine("Error : Tracker Response is empty");
-					memoryStream.Dispose();
-					memoryStream = null;
-					CloseTcpClient(tcpClient);
-					return null;
-				}
-				trackerResponse = new TrackerResponse(memoryStream);
-				if (trackerResponse.doRedirect)
-				{
-					Uri redirectUri = GetValidTrackerRedirect(reqUri, trackerResponse.RedirectionURL, redirectDepth);
-					trackerResponse.ClearSensitiveData();
-					memoryStream.Dispose();
-					memoryStream = null;
-					CloseTcpClient(tcpClient);
-					if (redirectUri == null)
-					{
-						trackerResponse.ClearSensitiveData();
-						return null;
-					}
-					return MakeWebRequestEx(redirectUri, redirectDepth + 1);
-				}
-				AddLogLine("Tracker response status: HTTP " + trackerResponse.StatusCode);
-				if (trackerResponse.Dict == null)
-				{
-					AddLogLine("Failed to decode tracker response.");
-				}
-				memoryStream.Dispose();
-				memoryStream = null;
-			}
-			catch (Exception ex2)
-			{
-				AddLogLine(Environment.NewLine + ex2.Message);
-				trackerResponse = null;
-				if (memoryStream != null)
-				{
-					memoryStream.Dispose();
-					memoryStream = null;
-				}
-			}
-		}
-		catch (Exception ex3)
-		{
-			AddLogLine("Exception:" + ex3.Message);
-		}
-		CloseTcpClient(tcpClient);
-		return trackerResponse;
-	}
-
-	private Uri GetValidTrackerRedirect(Uri currentUri, string redirectUrl, int redirectDepth)
-	{
-		if (redirectDepth >= MaxTrackerRedirects)
-		{
-			AddLogLine("Tracker redirect limit reached.");
-			return null;
-		}
-		if (!Uri.TryCreate(currentUri, redirectUrl, out Uri redirectUri))
-		{
-			AddLogLine("Tracker redirect URL is invalid.");
-			return null;
-		}
-		if (redirectUri.Scheme != "http" && redirectUri.Scheme != "https")
-		{
-			AddLogLine("Tracker redirect scheme is not allowed: " + redirectUri.Scheme);
-			return null;
-		}
-		return redirectUri;
-	}
-
-	private static void SendAll(Socket socket, byte[] data)
-	{
-		int sent = 0;
-		while (sent < data.Length)
-		{
-			int count = socket.Send(data, sent, data.Length - sent, SocketFlags.None);
-			if (count <= 0)
-			{
-				throw new IOException("The tracker connection closed while sending the request.");
-			}
-			sent += count;
-		}
-	}
-
-	private static bool IsCompleteHttpMessage(MemoryStream stream)
-	{
-		if (!stream.TryGetBuffer(out ArraySegment<byte> segment))
-		{
-			return false;
-		}
-		byte[] data = segment.Array;
-		int length = checked((int)stream.Length);
-		int headerEnd = -1;
-		for (int i = 0; i + 3 < length; i++)
-		{
-			if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 13 && data[i + 3] == 10)
-			{
-				headerEnd = i + 4;
-				break;
-			}
-		}
-		if (headerEnd < 0)
-		{
-			return false;
-		}
-		string headers = Encoding.ASCII.GetString(data, 0, headerEnd);
-		Match contentLengthMatch = Regex.Match(headers, @"(?im)^Content-Length:\s*(\d+)\s*$");
-		if (contentLengthMatch.Success
-			&& long.TryParse(contentLengthMatch.Groups[1].Value, out long contentLength))
-		{
-			if (contentLength < 0 || contentLength > MaxTrackerResponseBytes)
-			{
-				throw new InvalidDataException("Tracker Content-Length exceeded the 4 MB limit.");
-			}
-			return length - headerEnd >= contentLength;
-		}
-		if (headers.IndexOf("Transfer-Encoding: chunked", StringComparison.OrdinalIgnoreCase) >= 0)
-		{
-			for (int i = headerEnd; i + 4 < length; i++)
-			{
-				if (data[i] == 13 && data[i + 1] == 10 && data[i + 2] == 48 && data[i + 3] == 13 && data[i + 4] == 10)
-				{
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
-	private void CloseTcpClient(TcpClient tcpClient)
-	{
-		if (tcpClient != null)
-		{
-			if (tcpClient.Client != null)
-			{
-				tcpClient.Client.Close();
-			}
-			tcpClient.Close();
-		}
+		string headers = currentClient.Headers.Replace("{host}", uri.Authority)
+			.Replace("{javaver}", JavaInfo.Get().CurrentVersion)
+			.Replace("{osver}", OsInfo.Get().ShortVersion);
+		return NormalizeCommand("GET " + target + " " + currentClient.HttpProtocol + "\r\n" + headers + "\r\n");
 	}
 
 	private string NormalizeCommand(string cmd)
@@ -3508,6 +3213,10 @@ public class MainForm : Form
 
 	public bool loadTorrentFileInfo(string torrentFilePath, bool loadSettings)
 	{
+		if (session != null || exitRequested)
+		{
+			return false;
+		}
 		try
 		{
 			if (string.IsNullOrEmpty(torrentFilePath))
@@ -3671,28 +3380,32 @@ public class MainForm : Form
 		ExitRatioMaster();
 	}
 
-	private bool ExitRatioMaster()
+	private async void ExitRatioMaster()
 	{
-		if (isExiting)
+		if (exitRequested)
 		{
-			return true;
+			return;
 		}
-		if (updateProcessStarted)
+		if (session != null && !session.IsStopping)
 		{
 			string caption = lclzManager.TranslateMessage("confirmCloseTitle", "Confirmation");
 			string text = lclzManager.TranslateMessage("confirmCloseMessage", "Torrent update is in process. Do you really want to exit RatioMaster?");
 			if (MessageBox.Show(text, caption, MessageBoxButtons.YesNo) != DialogResult.Yes)
 			{
-				return false;
+				return;
 			}
 		}
-		isExiting = true;
-		stopTimerAndCounters();
-		CloseTcpListener();
+		exitRequested = true;
+		lifetime.Cancel();
+		Task stopped = StopSessionAsync(notify: false);
+		// Let FormClosing return before issuing the final close.
+		await Task.Yield();
+		await Task.WhenAll(stopped, networkTest);
+		lifetime.Dispose();
 		applicationSettings.SaveAppSettings();
 		ClearSensitiveState();
+		isExiting = true;
 		Application.Exit();
-		return true;
 	}
 
 	private void ClearSensitiveState()
@@ -3800,7 +3513,11 @@ public class MainForm : Form
 
 	private void Form1_FormClosing(object sender, FormClosingEventArgs e)
 	{
-		e.Cancel = !isExiting && !ExitRatioMaster();
+		if (!isExiting)
+		{
+			e.Cancel = true;
+			ExitRatioMaster();
+		}
 	}
 
 	private void downloadRate_TextChanged(object sender, EventArgs e)
@@ -4095,46 +3812,41 @@ public class MainForm : Form
 
 	private void testNetworkButton_Click(object sender, EventArgs e)
 	{
-		currentProxy = GetCurrentProxy();
-		Thread thread = new Thread(TestNetworkConnection);
-		thread.Name = "TestNetworkConnection() Thread";
-		thread.IsBackground = true;
-		thread.Start();
+		if (networkTest.IsCompleted && !exitRequested)
+		{
+			networkTest = TestNetworkAsync();
+		}
 	}
 
-	private void TestNetworkConnection()
+	private async Task TestNetworkAsync()
 	{
-		if (TestNetworkInProgress)
-		{
-			string title = lclzManager.TranslateMessageInner("Form1", "tabNetwork", "Network");
-			string message = lclzManager.TranslateMessage("testNetworkInProgress", "Network settings test is in progress...");
-			ShowMessage(message, title);
-			return;
-		}
-		IProxyClient proxyClient = null;
-		TcpClient tcpClient = null;
+		testNetworkButton.Enabled = false;
 		try
 		{
 			AddLogLine("Network settings test is started...");
-			TestNetworkInProgress = true;
-			proxyClient = CreateProxyClient();
-			string host = "www.google.com";
-			tcpClient = CreateProxyConnection(proxyClient, host, 80);
-			AddLogLine("Local end point=" + tcpClient.Client.LocalEndPoint);
-			string title2 = lclzManager.TranslateMessageInner("Form1", "tabNetwork", "Network");
-			string message2 = lclzManager.TranslateMessage("testNetworkSuccess", "Connected successfully. Current RatioMaster network settings appear to be working.");
-			ShowMessage(message2, title2);
+			NetworkRoute testRoute = GetNetworkRoute();
+			CancellationToken token = lifetime.Token;
+			using TcpClient client = await Task.Run(() => testRoute.Connect(new Uri("http://www.google.com"), token), token);
+			token.ThrowIfCancellationRequested();
+			AddLogLine("Local end point=" + client.Client.LocalEndPoint);
+			string title = lclzManager.TranslateMessageInner("Form1", "tabNetwork", "Network");
+			string message = lclzManager.TranslateMessage("testNetworkSuccess", "Connected successfully. Current RatioMaster network settings appear to be working.");
+			ShowMessage(message, title);
 		}
 		catch (Exception ex)
 		{
-			AddLogLine("Connection Error:" + ex.Message);
-			string title3 = lclzManager.TranslateMessage("testNetworkFailed", "Connection Error");
-			ShowMessage(ex.Message, title3);
+			if (!exitRequested)
+			{
+				AddLogLine("Connection Error: " + ex.Message);
+				ShowMessage(ex.Message, lclzManager.TranslateMessage("testNetworkFailed", "Connection Error"));
+			}
 		}
 		finally
 		{
-			CloseTcpClient(tcpClient);
-			TestNetworkInProgress = false;
+			if (!exitRequested)
+			{
+				testNetworkButton.Enabled = true;
+			}
 		}
 	}
 

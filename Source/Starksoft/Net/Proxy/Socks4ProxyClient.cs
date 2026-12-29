@@ -163,7 +163,7 @@ public class Socks4ProxyClient : IProxyClient
 			}
 			_tcpClient = tcpClient;
 			tcpClient.Connect(_proxyHost, _proxyPort);
-			SendCommand(tcpClient.GetStream(), 1, destinationHost, destinationPort, _proxyUserId);
+			Negotiate(tcpClient, destinationHost, destinationPort);
 			_tcpClient = null;
 			return tcpClient;
 		}
@@ -172,6 +172,11 @@ public class Socks4ProxyClient : IProxyClient
 			_tcpClient = null;
 			throw new ProxyException(string.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", _proxyHost, _proxyPort.ToString(CultureInfo.InvariantCulture)), innerException);
 		}
+	}
+
+	public void Negotiate(TcpClient client, string destinationHost, int destinationPort)
+	{
+		SendCommand(client.GetStream(), 1, destinationHost, destinationPort, _proxyUserId);
 	}
 
 	internal virtual void SendCommand(NetworkStream proxy, byte command, string destinationHost, int destinationPort, string userId)

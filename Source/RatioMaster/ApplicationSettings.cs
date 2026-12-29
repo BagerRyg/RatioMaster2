@@ -734,6 +734,7 @@ public class ApplicationSettings
 						applicationSettings2.checkShowTrayBaloon = applicationSettings3.checkShowTrayBaloon;
 						applicationSettings2.minimizeTotray = applicationSettings3.minimizeTotray;
 						applicationSettings2.interfaceTheme = applicationSettings3.interfaceTheme;
+						applicationSettings2.bindToIp ??= applicationSettings3.bindToIp;
 					}
 				}
 				bindToIp = applicationSettings2.bindToIp;
@@ -771,7 +772,12 @@ public class ApplicationSettings
 			_mainForm.textProxyHost.Text = myAppSettings.textProxyHost;
 			_mainForm.textProxyPort.Text = myAppSettings.textProxyPort;
 			_mainForm.textProxyUser.Text = myAppSettings.textProxyUser;
-			_mainForm.comboProxyType.SelectedIndex = ClampIndex(myAppSettings.comboProxyTypeIndex, _mainForm.comboProxyType.Items.Count);
+			int proxy = myAppSettings.comboProxyTypeIndex;
+			_mainForm.comboProxyType.SelectedIndex = proxy >= 0 && proxy < _mainForm.comboProxyType.Items.Count ? proxy : -1;
+			if (!string.IsNullOrEmpty(myAppSettings.bindToIp))
+			{
+				_mainForm.RestoreBinding(myAppSettings.bindToIp);
+			}
 			_mainForm.checkRandomUpload.Checked = myAppSettings.checkRandomUpload;
 			_mainForm.checkRandomDownload.Checked = myAppSettings.checkRandomDownload;
 			_mainForm.RandomUploadFrom.Text = myAppSettings.RandomUploadFrom;
