@@ -22,7 +22,7 @@
 
 ## Latest Release: Build 77
 
-December 29, 2026. App build **77**. Windows metadata for `RatioMaster2.exe`: file version **2.0.0.77**, product version **2.0.0.77 (Build 77)**.
+December 29, 2026. App version **2.0.1**, Build **77**. Windows metadata for `RatioMaster2.exe`: file version **2.0.1.0**, product version **2.0.1 (Build 77)**.
 
 Download the [complete Windows x64 standalone ZIP](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2-B77-win-x64-standalone.zip), or the [EXE only](https://github.com/BagerRyg/RatioMaster2/releases/download/B77/RatioMaster2.exe) for an existing installation. [Release notes and checksums](https://github.com/BagerRyg/RatioMaster2/releases/tag/B77).
 
